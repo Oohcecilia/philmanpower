@@ -580,7 +580,7 @@ export default function AdminContacts() {
             {groups.map((group) => (
               <div key={group.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                 <input
-                  className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 text-sm"
+                  className="w-full min-w-0 rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:w-auto sm:flex-1 sm:min-w-[160px]"
                   value={groupEdits[group.id] ?? group.name}
                   onChange={(e) => setGroupEdits((prev) => ({ ...prev, [group.id]: e.target.value }))}
                 />
@@ -661,12 +661,12 @@ export default function AdminContacts() {
               </button>
             ) : (
               <>
-                <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
-                  <div>
-                    <div className="text-sm font-medium text-slate-800">{fileName}</div>
+                <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-slate-800">{fileName}</div>
                     <div className="text-xs text-slate-400">{parsed.rows.length} data rows · {parsed.headers.length} columns detected</div>
                   </div>
-                  <button onClick={() => { setParsed(null); setMapping(null); if (fileRef.current) fileRef.current.value = ""; }} className="text-xs text-slate-500 hover:text-orange-600 flex items-center gap-1">
+                  <button onClick={() => { setParsed(null); setMapping(null); if (fileRef.current) fileRef.current.value = ""; }} className="flex flex-shrink-0 items-center gap-1 text-xs text-slate-500 hover:text-orange-600">
                     <X size={13} /> Change file
                   </button>
                 </div>
@@ -756,7 +756,36 @@ export default function AdminContacts() {
             )}
 
             <div className="rounded-lg border border-slate-200 overflow-hidden">
-              <div className="max-h-72 overflow-y-auto">
+              {/* Phones get editable stacked rows; the table stays for wider screens. */}
+              <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto sm:hidden">
+                {preview.rows.slice(0, 300).map((row, index) => (
+                  <div key={index} className={`px-3 py-2.5 ${row.status === "invalid" ? "bg-red-50/40" : ""}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400">Row {row.row_number}</span>
+                      <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] ${STATUS_STYLE[row.status] || STATUS_STYLE.skipped}`}>
+                        {row.status === "new" ? "New" : row.status}
+                      </span>
+                    </div>
+                    <input
+                      className="mt-1.5 w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                      value={importRows[index]?.name ?? row.name}
+                      onChange={(e) => editImportRow(index, "name", e.target.value)}
+                      placeholder="Name"
+                    />
+                    <input
+                      className="mt-1 w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                      value={importRows[index]?.email ?? row.email}
+                      onChange={(e) => editImportRow(index, "email", e.target.value)}
+                      placeholder="Email"
+                    />
+                    {row.company && <p className="mt-1 text-[10px] text-slate-400">{row.company}</p>}
+                    {row.reason && row.status !== "new" && (
+                      <p className="mt-1 text-[10px] text-slate-400">{row.reason}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="hidden max-h-72 overflow-y-auto sm:block">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 sticky top-0">
                     <tr>

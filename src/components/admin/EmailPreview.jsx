@@ -44,7 +44,7 @@ export default function EmailPreview({ subject, senderName, senderEmail, body, r
 
   return (
     <div className={`overflow-hidden rounded-xl border border-slate-200 bg-white ${className}`}>
-      <div className="space-y-1 border-b border-slate-100 bg-slate-50 px-5 py-4 text-xs text-slate-600">
+      <div className="space-y-1 break-words border-b border-slate-100 bg-slate-50 px-5 py-4 text-xs text-slate-600">
         <div>
           <span className="font-semibold text-slate-400 uppercase tracking-wide mr-2">From</span>
           {senderName || 'Your company'}
@@ -59,7 +59,7 @@ export default function EmailPreview({ subject, senderName, senderEmail, body, r
           <span className="font-medium text-slate-800">{subject ? personalize(subject, recipient) : '(no subject)'}</span>
         </div>
       </div>
-      <div className="whitespace-pre-wrap px-5 py-5 text-sm leading-relaxed text-slate-700">
+      <div className="whitespace-pre-wrap break-words px-5 py-5 text-sm leading-relaxed text-slate-700">
         {body ? personalize(body, recipient) : 'Your email content will appear here.'}
       </div>
       {attachmentsOf(body).length > 0 && (

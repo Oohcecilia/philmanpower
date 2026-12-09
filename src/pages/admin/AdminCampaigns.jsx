@@ -669,8 +669,8 @@ export default function AdminCampaigns() {
         onClose={() => setFormOpen(false)}
         wide
       >
-        <div className="grid lg:grid-cols-2 gap-6">
-          <div className="space-y-3">
+        <div className="grid min-w-0 lg:grid-cols-2 gap-6">
+          <div className="min-w-0 space-y-3">
             <div>
               <label className={labelClass}>Campaign name <span className="text-red-400">*</span></label>
               <input className={inputClass} value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. Spring candidate outreach" />
@@ -687,7 +687,7 @@ export default function AdminCampaigns() {
               <label className={labelClass}>Subject</label>
               <input className={inputClass} value={form.subject} onChange={(e) => setForm((p) => ({ ...p, subject: e.target.value }))} placeholder="e.g. Opportunities for {{company}}" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>Sender name</label>
                 <input className={inputClass} value={form.sender_name} onChange={(e) => setForm((p) => ({ ...p, sender_name: e.target.value }))} />
@@ -716,7 +716,7 @@ export default function AdminCampaigns() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="rounded-xl border border-slate-200 p-4">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2"><Users size={15} className="text-orange-500" /> Recipients</h3>
