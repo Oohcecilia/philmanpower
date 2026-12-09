@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { Linkedin, Mail, Phone, MapPin } from "lucide-react";
+import { assetPath } from "@/lib/assetPath";
 
 function AnimatedCounter({ target, label }) {
   const ref = useRef(null);
@@ -62,7 +63,7 @@ export default function Footer() {
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
             <img
-              src="/philmanpower_logo.png"
+              src={assetPath("/philmanpower_logo.png")}
               alt="PhilManPower GmbH — International Recruitment"
               className="h-8 w-auto brightness-0 invert mb-5"
             />

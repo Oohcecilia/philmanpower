@@ -1,0 +1,4 @@
+# Migration reports are written here (gitignored).
+# The directory is mounted into the one-shot migrate container at
+# /app/server/migration-reports. Ensure it is writable by uid 1000:
+#   sudo chown -R 1000:1000 server/migration-reports

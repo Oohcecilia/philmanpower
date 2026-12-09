@@ -83,30 +83,33 @@ export default function AdminContent() {
 
   const handleSave = async () => {
     setSaving(true);
-    const entity = await jsonService.getEntity('SiteContent');
-    const fields = section.fields;
-    for (const f of fields) {
-      const val = values[f.key] ?? "";
-      const existing = allRecords.find(r => r.key === f.key);
-      if (existing) {
-        await entity.update(existing.id, { value: val });
-      } else {
-        const created = await entity.create({ section: activeSection, key: f.key, label: f.label, value: val });
-        setAllRecords(p => [...p, created]);
+    try {
+      const entity = await jsonService.getEntity('SiteContent');
+      const fields = section.fields;
+      for (const f of fields) {
+        const val = values[f.key] ?? "";
+        const existing = allRecords.find(r => r.key === f.key);
+        if (existing) {
+          await entity.update(existing.id, { value: val });
+        } else {
+          const created = await entity.create({ section: activeSection, key: f.key, label: f.label, value: val });
+          setAllRecords(p => [...p, created]);
+        }
       }
+      await logAudit({ action: "Updated", section: section.label, description: `Updated ${fields.length} fields` });
+    } catch (err) {
+      toast({ title: `Could not save ${section.label.toLowerCase()}`, description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    await logAudit({ action: "Updated", section: section.label, description: `Updated ${fields.length} fields` });
-    toast({ title: "Saved", description: `${section.label} updated successfully.` });
-    setSaving(false);
   };
 
   const handleUpload = async (key, file) => {
     try {
       const res = await jsonService.integrations.Core.UploadFile({ file });
       setValues(p => ({ ...p, [key]: res.file_url }));
-      toast({ title: "Uploaded", description: "Image uploaded successfully." });
-    } catch {
-      toast({ title: "Upload failed", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Image upload failed", description: err.message, variant: "destructive" });
     }
   };
 

@@ -4,7 +4,7 @@ import AdminGuard from "@/components/admin/AdminGuard";
 import PageHeader from "@/components/admin/PageHeader";
 import { useToast } from "@/components/ui/use-toast";
 import { logAudit } from "@/lib/adminAudit";
-import { Save, Globe } from "lucide-react";
+import { Save } from "lucide-react";
 
 const SEO_FIELDS = [
   { key: "seo_title", label: "Page Title", placeholder: "PhilManPower GmbH — International Recruitment" },
@@ -40,20 +40,24 @@ export default function AdminSEO() {
 
   const handleSave = async () => {
     setSaving(true);
-    const entity = await jsonService.getEntity('SiteContent');
-    for (const f of SEO_FIELDS) {
-      const val = values[f.key] || "";
-      const existing = records.find(r => r.key === f.key);
-      if (existing) {
-        await entity.update(existing.id, { value: val });
-      } else {
-        const created = await entity.create({ section: "seo", key: f.key, label: f.label, value: val });
-        setRecords(p => [...p, created]);
+    try {
+      const entity = await jsonService.getEntity('SiteContent');
+      for (const f of SEO_FIELDS) {
+        const val = values[f.key] || "";
+        const existing = records.find(r => r.key === f.key);
+        if (existing) {
+          await entity.update(existing.id, { value: val });
+        } else {
+          const created = await entity.create({ section: "seo", key: f.key, label: f.label, value: val });
+          setRecords(p => [...p, created]);
+        }
       }
+      await logAudit({ action: "Updated", section: "SEO", description: "Updated SEO & tracking settings" });
+    } catch (err) {
+      toast({ title: "Could not save SEO settings", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    await logAudit({ action: "Updated", section: "SEO", description: "Updated SEO & tracking settings" });
-    toast({ title: "SEO settings saved" });
-    setSaving(false);
   };
 
   const inputClass = "w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-100";

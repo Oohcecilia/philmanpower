@@ -4,6 +4,7 @@ import { Menu, X, Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { useActiveSection } from "@/hooks/useActiveSection";
+import { assetPath } from "@/lib/assetPath";
 
 const LANGUAGES = [
   { code: "en", label: "EN" },
@@ -87,7 +88,7 @@ export default function Navbar() {
           {/* Logo */}
           <Link to="/" className="flex items-center flex-shrink-0">
             <img
-              src="/philmanpower_logo.png"
+              src={assetPath("/philmanpower_logo.png")}
               alt="PhilManPower GmbH — International Recruitment"
               className="h-9 w-auto"
             />

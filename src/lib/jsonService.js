@@ -26,6 +26,7 @@ async function apiRequest(method, path, body = null, isFormData = false) {
     const errorData = await response.json().catch(() => ({}));
     const err = new Error(errorData.error || `Request failed with status ${response.status}`);
     err.status = response.status;
+    if (errorData.code) err.code = errorData.code;
     throw err;
   }
 
@@ -107,16 +108,55 @@ const jsonService = {
       return apiRequest('GET', '/auth/me');
     },
 
-    async loginViaUsername(username, password) {
-      const result = await apiRequest('POST', '/auth/login', { username, password });
+    // The identifier may be a username or an email address. `captchaToken` is
+    // the Google reCAPTCHA v2 checkbox token, verified server-side.
+    async loginViaUsername(username, password, captchaToken) {
+      const payload = { username, password };
+      if (captchaToken) payload.captcha_token = captchaToken;
+      const result = await apiRequest('POST', '/auth/login', payload);
       if (result.token) {
         localStorage.setItem('auth_token', result.token);
       }
       return result.user;
     },
 
-    async register({ email, password }) {
-      return apiRequest('POST', '/auth/register', { email, password });
+    async register({ username, email, password, name }) {
+      return apiRequest('POST', '/auth/register', { username, email, password, name });
+    },
+
+    async listUsers() {
+      return apiRequest('GET', '/auth/users');
+    },
+
+    setUserActive(id, isActive) {
+      return apiRequest('PATCH', `/auth/users/${id}`, { is_active: isActive });
+    },
+
+    removeUser(id) {
+      return apiRequest('DELETE', `/auth/users/${id}`);
+    },
+
+    // Users added from the admin area get access to the admin application.
+    createUser({ name, username, email, password }) {
+      return apiRequest('POST', '/auth/register', { name, username, email, password, role: 'admin' });
+    },
+
+    // Edit profile fields; `password` is optional and only sent when set.
+    updateUser(id, updates) {
+      return apiRequest('PATCH', `/auth/users/${id}`, updates);
+    },
+
+    // Self-service password change for the signed-in account. The API signs
+    // out other sessions and returns a fresh token for this device.
+    async changePassword({ currentPassword, newPassword }) {
+      const result = await apiRequest('POST', '/auth/change-password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      if (result.token) {
+        localStorage.setItem('auth_token', result.token);
+      }
+      return result;
     },
 
     async verifyOtp({ email, otpCode }) {
@@ -152,6 +192,116 @@ const jsonService = {
     },
   },
 
+  // ── Campaign & contact management (administrator-only endpoints) ──────
+  crm: {
+    contacts: {
+      list({ search = '', group_id = '' } = {}) {
+        const params = new URLSearchParams();
+        if (search) params.set('search', search);
+        if (group_id) params.set('group_id', group_id);
+        const qs = params.toString();
+        return apiRequest('GET', `/crm/contacts${qs ? `?${qs}` : ''}`);
+      },
+      create(payload) {
+        return apiRequest('POST', '/crm/contacts', payload);
+      },
+      update(id, payload) {
+        return apiRequest('PUT', `/crm/contacts/${id}`, payload);
+      },
+      remove(id) {
+        return apiRequest('DELETE', `/crm/contacts/${id}`);
+      },
+      importPreview(payload) {
+        return apiRequest('POST', '/crm/contacts/import/preview', payload);
+      },
+      importRows(payload) {
+        return apiRequest('POST', '/crm/contacts/import', payload);
+      },
+    },
+    groups: {
+      list() {
+        return apiRequest('GET', '/crm/groups');
+      },
+      create(payload) {
+        return apiRequest('POST', '/crm/groups', payload);
+      },
+      update(id, payload) {
+        return apiRequest('PUT', `/crm/groups/${id}`, payload);
+      },
+      remove(id) {
+        return apiRequest('DELETE', `/crm/groups/${id}`);
+      },
+      merge(payload) {
+        return apiRequest('POST', '/crm/groups/merge', payload);
+      },
+    },
+    templates: {
+      list() {
+        return apiRequest('GET', '/crm/templates');
+      },
+      create(payload) {
+        return apiRequest('POST', '/crm/templates', payload);
+      },
+      update(id, payload) {
+        return apiRequest('PUT', `/crm/templates/${id}`, payload);
+      },
+      remove(id) {
+        return apiRequest('DELETE', `/crm/templates/${id}`);
+      },
+      duplicate(id) {
+        return apiRequest('POST', `/crm/templates/${id}/duplicate`);
+      },
+    },
+    campaigns: {
+      mailStatus() {
+        return apiRequest('GET', '/crm/mail/status');
+      },
+      mailTest(payload) {
+        return apiRequest('POST', '/crm/mail/test', payload);
+      },
+      list() {
+        return apiRequest('GET', '/crm/campaigns');
+      },
+      get(id) {
+        return apiRequest('GET', `/crm/campaigns/${id}`);
+      },
+      deliveries(id) {
+        return apiRequest('GET', `/crm/campaigns/${id}/deliveries`);
+      },
+      logs(id) {
+        return apiRequest('GET', `/crm/campaigns/${id}/logs`);
+      },
+      create(payload) {
+        return apiRequest('POST', '/crm/campaigns', payload);
+      },
+      update(id, payload) {
+        return apiRequest('PUT', `/crm/campaigns/${id}`, payload);
+      },
+      remove(id) {
+        return apiRequest('DELETE', `/crm/campaigns/${id}`);
+      },
+      duplicate(id) {
+        return apiRequest('POST', `/crm/campaigns/${id}/duplicate`);
+      },
+      recipients(payload) {
+        return apiRequest('POST', '/crm/campaigns/recipients', payload);
+      },
+      send(id, { resend = false } = {}) {
+        return apiRequest('POST', `/crm/campaigns/${id}/send`, resend ? { resend: true } : null);
+      },
+    },
+  },
+
+  upload: {
+    listFiles() {
+      return apiRequest('GET', '/upload/files');
+    },
+
+    removeFile(name) {
+      return apiRequest('DELETE', `/upload/files/${encodeURIComponent(name)}`);
+    },
+  },
+
   integrations: {
     Core: {
       async UploadFile({ file }) {
@@ -160,8 +310,20 @@ const jsonService = {
         return apiRequest('POST', '/upload', formData, true);
       },
 
-      async SendEmail({ to, subject, body }) {
-        return apiRequest('POST', '/email/send', { to, subject, body });
+      async SendEmail({
+        to,
+        subject,
+        body,
+        file,
+        captchaToken,
+      }) {
+        const form = new FormData();
+        form.append('to', to || '');
+        form.append('subject', subject || '');
+        form.append('body', body || '');
+        if (captchaToken) form.append('captcha_token', captchaToken);
+        if (file) form.append('attachment', file);
+        return apiRequest('POST', '/email/send', form, true);
       },
     },
   },

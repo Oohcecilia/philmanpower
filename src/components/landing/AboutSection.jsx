@@ -3,8 +3,9 @@ import { CheckCircle2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ScrollReveal from "./ScrollReveal";
 import SectionLabel from "./SectionLabel";
+import { assetPath } from "@/lib/assetPath";
 
-const ABOUT_IMG = "/images/pages/about.png";
+const ABOUT_IMG = assetPath("/images/pages/about.png");
 
 export default function AboutSection() {
   const { t } = useTranslation();

@@ -3,10 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "init-db": "node scripts/init-db.js",
+    "migrate": "node scripts/migrate.js",
+    "migrate:apply": "node scripts/migrate.js --apply",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
+    "set-password": "node scripts/set-password.js"
   },
   "dependencies": {
     "nano": "^10.1.4",

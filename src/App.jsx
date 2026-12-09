@@ -26,6 +26,11 @@ import AdminSEO from '@/pages/admin/AdminSEO';
 import AdminTheme from '@/pages/admin/AdminTheme';
 import AdminSettings from '@/pages/admin/AdminSettings';
 import AdminAudit from '@/pages/admin/AdminAudit';
+import AdminCampaigns from '@/pages/admin/AdminCampaigns';
+import AdminContacts from '@/pages/admin/AdminContacts';
+import AdminTemplates from '@/pages/admin/AdminTemplates';
+import AdminUsers from '@/pages/admin/AdminUsers';
+import AdminPassword from '@/pages/admin/AdminPassword';
 
 export default function App() {
   return (
@@ -49,12 +54,17 @@ export default function App() {
         <Route path="/admin/faq" element={<AdminFAQ />} />
         <Route path="/admin/testimonials" element={<AdminTestimonials />} />
         <Route path="/admin/submissions" element={<AdminSubmissions />} />
+        <Route path="/admin/campaigns" element={<AdminCampaigns />} />
+        <Route path="/admin/contacts" element={<AdminContacts />} />
+        <Route path="/admin/templates" element={<AdminTemplates />} />
         <Route path="/admin/announcements" element={<AdminAnnouncements />} />
         <Route path="/admin/content" element={<AdminContent />} />
         <Route path="/admin/seo" element={<AdminSEO />} />
         <Route path="/admin/theme" element={<AdminTheme />} />
         <Route path="/admin/settings" element={<AdminSettings />} />
         <Route path="/admin/audit" element={<AdminAudit />} />
+        <Route path="/admin/users" element={<AdminUsers />} />
+        <Route path="/admin/password" element={<AdminPassword />} />
 
         <Route path="*" element={<PageNotFound />} />
       </Routes>

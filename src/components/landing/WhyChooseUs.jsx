@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { Users, Search, Languages, FileCheck, TrendingUp, LifeBuoy, Heart, ChefHat } from "lucide-react";
 import ScrollReveal from "./ScrollReveal";
+import { assetPath } from "@/lib/assetPath";
 
 const icons = [Users, Search, Languages, FileCheck, TrendingUp, LifeBuoy];
 
@@ -20,21 +21,21 @@ export default function WhyChooseUs() {
             name: t("trainingPartners.center1Name"),
             specialization: t("trainingPartners.center1Specialization"),
             icon: Heart,
-            image: "/training_centers/Athena.webp",
+            image: assetPath("/training_centers/Athena.webp"),
             link: "https://anctrainingcenter.com/"
         },
         {
             name: t("trainingPartners.center2Name"),
             specialization: t("trainingPartners.center2Specialization"),
             icon: ChefHat,
-            image: "/training_centers/Lechef.webp",
+            image: assetPath("/training_centers/Lechef.webp"),
             link: "https://lechef.institute/"
         },
         {
             name: t("trainingPartners.center3Name"),
             specialization: t("trainingPartners.center3Specialization"),
             icon: Languages,
-            image: "/training_centers/Intermed.png",
+            image: assetPath("/training_centers/Intermed.png"),
             link: "https://intermed.institute/"
         },
     ];

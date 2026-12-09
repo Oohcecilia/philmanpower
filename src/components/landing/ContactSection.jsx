@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Send, Upload, CheckCircle2, Clock, User, Shield } from "lucide-react";
+import { Send, Upload, CheckCircle2, Clock, User, Shield, AlertCircle } from "lucide-react";
 import jsonService from "@/lib/jsonService";
 import ScrollReveal from "./ScrollReveal";
 import SectionLabel from "./SectionLabel";
+import Recaptcha, { recaptchaConfigured } from "./Recaptcha";
 
 const initialForm = {
   name: "", company: "", email: "", phone: "", country: "",
@@ -16,22 +17,31 @@ export default function ContactSection() {
   const [file, setFile] = useState(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [error, setError] = useState("");
 
   const update = (field) => (e) =>
     setForm((p) => ({ ...p, [field]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
+    if (!recaptchaConfigured) {
+      setError("CAPTCHA verification is not configured. Please try again later.");
+      return;
+    }
+    if (!captchaToken) {
+      setError("Please complete the CAPTCHA verification before sending.");
+      return;
+    }
     setSending(true);
     try {
-      let fileUrl = null;
-      if (file) {
-        const res = await jsonService.integrations.Core.UploadFile({ file });
-        fileUrl = res.file_url;
-      }
       await jsonService.integrations.Core.SendEmail({
         to: import.meta.env.VITE_CONTACT_EMAIL || "info@philmanpower.com",
         subject: `New Consultation Request from ${form.name} — ${form.company}`,
+        file,
+        captchaToken,
         body: `
 Name: ${form.name}
 Company: ${form.company}
@@ -42,12 +52,18 @@ Industry: ${form.industry}
 Employees Needed: ${form.employees_needed}
 Preferred Start Date: ${form.start_date}
 Message: ${form.message}
-${fileUrl ? `Attachment: ${fileUrl}` : ""}
         `.trim(),
       });
       setSent(true);
-    } catch {
-      setSent(true);
+    } catch (err) {
+      setError(
+        err?.code === "captcha_failed" || err?.code === "captcha_unavailable"
+          ? "CAPTCHA verification failed. Please try again."
+          : err?.message || "Could not send your request. Please try again."
+      );
+      // reCAPTCHA tokens are single-use, so a failed attempt needs a new one.
+      setCaptchaToken("");
+      setCaptchaReset((value) => value + 1);
     }
     setSending(false);
   };
@@ -79,7 +95,7 @@ ${fileUrl ? `Attachment: ${fileUrl}` : ""}
   const industryOptions = Array.from({ length: 6 }, (_, i) => t(`contact.formIndustry${i + 1}`));
 
   return (
-    <section id="contact" className="py-24 lg:py-32 bg-white">
+    <section id="contact" className="py-24 lg:py-32 bg-slate-mist">
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
         <div className="grid lg:grid-cols-5 gap-16">
           {/* Left - Why Consult */}
@@ -194,18 +210,76 @@ ${fileUrl ? `Attachment: ${fileUrl}` : ""}
 
                 <div className="mt-5">
                   <label className={labelClass}>{t("contact.formAttachment")}</label>
-                  <label className="flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-mist border border-dashed border-navy/15 cursor-pointer hover:border-gold transition-colors duration-200">
-                    <Upload size={16} className="text-navy/40" />
-                    <span className="text-sm text-navy/45">
-                      {file ? file.name : t("contact.formAttachmentPlaceholder")}
-                    </span>
+
+                  <label className="group relative mt-2 flex flex-col items-center justify-center w-full min-h-[150px] px-5 py-6 rounded-2xl bg-slate-mist/60 border-2 border-dashed border-navy/15 cursor-pointer transition-all duration-300 hover:border-gold hover:bg-gold/5">
+                    {file ? (
+                      <div className="flex items-center gap-3 w-full max-w-md">
+                        <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-gold/15 shrink-0">
+                          <Upload size={20} className="text-gold" />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-navy truncate">
+                            {file.name}
+                          </p>
+                          <p className="text-xs text-navy/45 mt-1">
+                            {(file.size / 1024 / 1024).toFixed(2)} MB
+                          </p>
+                        </div>
+
+                        <span className="text-xs font-medium text-gold">
+                          Change file
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-white shadow-sm mb-3 group-hover:scale-105 transition-transform duration-300">
+                          <Upload size={21} className="text-gold" />
+                        </div>
+
+                        <p className="text-sm font-semibold text-navy">
+                          Click to upload or browse files
+                        </p>
+
+                        <p className="text-xs text-navy/45 mt-1 text-center">
+                          {t("contact.formAttachmentPlaceholder")}
+                        </p>
+                      </>
+                    )}
+
                     <input
                       type="file"
                       className="hidden"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.zip"
                       onChange={(e) => setFile(e.target.files?.[0] || null)}
                     />
                   </label>
+
+                  <p className="mt-2 text-[11px] text-navy/40">
+                    {t("contact.formAttachmentHint")}
+                  </p>
                 </div>
+
+                <div className="mt-5 flex justify-center">
+                  {recaptchaConfigured ? (
+                    <Recaptcha
+                      onToken={setCaptchaToken}
+                      resetKey={captchaReset}
+                      className="mt-1"
+                    />
+                  ) : (
+                    <p className="rounded-xl bg-slate-mist px-4 py-3 text-sm text-navy/60 text-center">
+                      {t("contact.formVerificationNotConfigured")}
+                    </p>
+                  )}
+                </div>
+
+                {error && (
+                  <div className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                    <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
                 <button
                   type="submit"

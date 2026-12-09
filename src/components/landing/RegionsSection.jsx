@@ -4,10 +4,11 @@ import { MapPin } from "lucide-react";
 import { motion } from "framer-motion";
 import ScrollReveal from "./ScrollReveal";
 import SectionLabel from "./SectionLabel";
+import { assetPath } from "@/lib/assetPath";
 
-const IMG_GERMANY = "/images/pages/region-germany.png";
-const IMG_AUSTRIA = "/images/pages/region-austria.png";
-const IMG_SPAIN = "/images/pages/region-spain.png";
+const IMG_GERMANY = assetPath("/images/pages/region-germany.png");
+const IMG_AUSTRIA = assetPath("/images/pages/region-austria.png");
+const IMG_SPAIN = assetPath("/images/pages/region-spain.png");
 
 const regionData = [
   { key: "germany", flag: "🇩🇪", img: IMG_GERMANY, alt: "regions.altGermany" },

@@ -188,7 +188,6 @@ export default function AdminAnnouncements() {
       const compressed = await compressImage(file);
       const res = await jsonService.integrations.Core.UploadFile({ file: compressed });
       setForm((p) => ({ ...p, featured_image: res.file_url }));
-      toast({ title: "Image uploaded" });
     } catch (err) {
       toast({ title: "Image upload failed", description: err.message, variant: "destructive" });
     } finally {
@@ -227,35 +226,41 @@ export default function AdminAnnouncements() {
       return;
     }
     setSaving(true);
-    const entity = await jsonService.getEntity('Announcement');
-    const payload = {
-      ...form,
-      start_date: form.start_date || null,
-      end_date: form.end_date || null,
-    };
-    if (editingId) {
-      await entity.update(editingId, payload);
-      setItems(p => p.map(i => i.id === editingId ? { ...i, ...payload } : i));
-      await logAudit({ action: "Updated", section: "Announcements", description: `Updated: ${form.title || form.message}` });
-      toast({ title: "Announcement updated" });
-    } else {
-      const created = await entity.create(payload);
-      setItems(p => [created, ...p]);
-      await logAudit({ action: "Created", section: "Announcements", description: `Created: ${form.title || form.message}` });
-      toast({ title: "Announcement created" });
+    try {
+      const entity = await jsonService.getEntity('Announcement');
+      const payload = {
+        ...form,
+        start_date: form.start_date || null,
+        end_date: form.end_date || null,
+      };
+      if (editingId) {
+        await entity.update(editingId, payload);
+        setItems(p => p.map(i => i.id === editingId ? { ...i, ...payload } : i));
+        await logAudit({ action: "Updated", section: "Announcements", description: `Updated: ${form.title || form.message}` });
+      } else {
+        const created = await entity.create(payload);
+        setItems(p => [created, ...p]);
+        await logAudit({ action: "Created", section: "Announcements", description: `Created: ${form.title || form.message}` });
+      }
+      setShowForm(false);
+      setEditingId(null);
+      setForm(EMPTY);
+    } catch (err) {
+      toast({ title: "Could not save announcement", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    setShowForm(false);
-    setEditingId(null);
-    setForm(EMPTY);
   };
 
   const toggleEnabled = async (item) => {
-    const entity = await jsonService.getEntity('Announcement');
-    const updated = { ...item, is_enabled: !item.is_enabled };
-    await entity.update(item.id, { is_enabled: updated.is_enabled });
-    setItems(p => p.map(i => i.id === item.id ? updated : i));
-    toast({ title: updated.is_enabled ? "Announcement published" : "Announcement disabled" });
+    try {
+      const entity = await jsonService.getEntity('Announcement');
+      const updated = { ...item, is_enabled: !item.is_enabled };
+      await entity.update(item.id, { is_enabled: updated.is_enabled });
+      setItems(p => p.map(i => i.id === item.id ? updated : i));
+    } catch (err) {
+      toast({ title: "Could not update the announcement", description: err.message, variant: "destructive" });
+    }
   };
 
   const handleDuplicate = async (item) => {
@@ -275,18 +280,20 @@ export default function AdminAnnouncements() {
       };
       const created = await entity.create(clone);
       setItems(p => [created, ...p]);
-      toast({ title: "Announcement duplicated" });
-    } catch {
-      toast({ title: "Failed to duplicate", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Could not duplicate the announcement", description: err.message, variant: "destructive" });
     }
   };
 
   const handleDelete = async () => {
-    const entity = await jsonService.getEntity('Announcement');
-    await entity.delete(deleteId);
-    setItems(p => p.filter(i => i.id !== deleteId));
-    setDeleteId(null);
-    toast({ title: "Deleted" });
+    try {
+      const entity = await jsonService.getEntity('Announcement');
+      await entity.delete(deleteId);
+      setItems(p => p.filter(i => i.id !== deleteId));
+      setDeleteId(null);
+    } catch (err) {
+      toast({ title: "Could not delete the announcement", description: err.message, variant: "destructive" });
+    }
   };
 
   const inputClass = "w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-100 bg-white";

@@ -35,20 +35,24 @@ export default function AdminSettings() {
 
   const handleSave = async () => {
     setSaving(true);
-    const entity = await jsonService.getEntity('SiteContent');
-    for (const f of SETTINGS_FIELDS) {
-      const val = values[f.key] || "";
-      const existing = records.find(r => r.key === f.key);
-      if (existing) {
-        await entity.update(existing.id, { value: val });
-      } else {
-        const created = await entity.create({ section: "settings", key: f.key, label: f.label, value: val });
-        setRecords(p => [...p, created]);
+    try {
+      const entity = await jsonService.getEntity('SiteContent');
+      for (const f of SETTINGS_FIELDS) {
+        const val = values[f.key] || "";
+        const existing = records.find(r => r.key === f.key);
+        if (existing) {
+          await entity.update(existing.id, { value: val });
+        } else {
+          const created = await entity.create({ section: "settings", key: f.key, label: f.label, value: val });
+          setRecords(p => [...p, created]);
+        }
       }
+      await logAudit({ action: "Updated", section: "Settings", description: "Updated general settings" });
+    } catch (err) {
+      toast({ title: "Could not save settings", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    await logAudit({ action: "Updated", section: "Settings", description: "Updated general settings" });
-    toast({ title: "Settings saved" });
-    setSaving(false);
   };
 
   const inputClass = "w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-100";

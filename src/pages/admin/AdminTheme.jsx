@@ -38,27 +38,34 @@ export default function AdminTheme() {
   }, []);
 
   const handleUpload = async (key, file) => {
-    const res = await jsonService.integrations.Core.UploadFile({ file });
-    setValues(p => ({ ...p, [key]: res.file_url }));
-    toast({ title: "Uploaded" });
+    try {
+      const res = await jsonService.integrations.Core.UploadFile({ file });
+      setValues(p => ({ ...p, [key]: res.file_url }));
+    } catch (err) {
+      toast({ title: "Image upload failed", description: err.message, variant: "destructive" });
+    }
   };
 
   const handleSave = async () => {
     setSaving(true);
-    const entity = await jsonService.getEntity('SiteContent');
-    for (const f of THEME_FIELDS) {
-      const val = values[f.key] || f.default || "";
-      const existing = records.find(r => r.key === f.key);
-      if (existing) {
-        await entity.update(existing.id, { value: val });
-      } else {
-        const created = await entity.create({ section: "theme", key: f.key, label: f.label, value: val });
-        setRecords(p => [...p, created]);
+    try {
+      const entity = await jsonService.getEntity('SiteContent');
+      for (const f of THEME_FIELDS) {
+        const val = values[f.key] || f.default || "";
+        const existing = records.find(r => r.key === f.key);
+        if (existing) {
+          await entity.update(existing.id, { value: val });
+        } else {
+          const created = await entity.create({ section: "theme", key: f.key, label: f.label, value: val });
+          setRecords(p => [...p, created]);
+        }
       }
+      await logAudit({ action: "Updated", section: "Theme", description: "Updated theme settings" });
+    } catch (err) {
+      toast({ title: "Could not save theme settings", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
-    await logAudit({ action: "Updated", section: "Theme", description: "Updated theme settings" });
-    toast({ title: "Theme settings saved" });
-    setSaving(false);
   };
 
   const inputClass = "w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:border-orange-400 focus:outline-none focus:ring-1 focus:ring-orange-100";

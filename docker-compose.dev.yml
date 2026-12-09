@@ -1,0 +1,115 @@
+name: philmanpower-dev
+
+# Local development stack: CouchDB + API, no reverse proxy.
+#
+#   docker compose -f docker-compose.dev.yml --env-file .env up -d --build
+#
+# CouchDB is published on the loopback interface only so you can inspect it with
+# tools such as Fauxton (http://127.0.0.1:5984/_utils). This is the only place a
+# CouchDB port is published, and it is never reachable from other hosts.
+
+services:
+  couchdb:
+    image: couchdb:3.4.2
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_ADMIN_USER:?COUCHDB_ADMIN_USER is required}
+      COUCHDB_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:?COUCHDB_ADMIN_PASSWORD is required}
+      COUCHDB_INI_FILES: "/opt/couchdb/etc/default.ini /opt/couchdb/etc/local.ini /opt/couchdb/etc/local.d/*.ini /etc/couchdb/10-single-node.ini"
+    ports:
+      - "127.0.0.1:${COUCHDB_LOCAL_PORT:-5984}:5984"
+    volumes:
+      - couchdb_dev_data:/opt/couchdb/data
+      - ./docker/couchdb/10-single-node.ini:/etc/couchdb/10-single-node.ini:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -u \"$${COUCHDB_USER}:$${COUCHDB_PASSWORD}\" http://127.0.0.1:5984/_up >/dev/null || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  init:
+    build: .
+    image: philmanpower-app:latest
+    # Match the configured development app-account secret on every startup.
+    # The initializer updates no application documents.
+    entrypoint: ["node", "server/scripts/init-db.js", "--rotate-app-password"]
+    restart: "no"
+    environment:
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_DATABASE: ${COUCHDB_DATABASE:-philmanpower}
+      COUCHDB_ADMIN_USER: ${COUCHDB_ADMIN_USER:?COUCHDB_ADMIN_USER is required}
+      COUCHDB_ADMIN_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:?COUCHDB_ADMIN_PASSWORD is required}
+      COUCHDB_USER: ${COUCHDB_USER:?COUCHDB_USER is required}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?COUCHDB_PASSWORD is required}
+      COUCHDB_TIMEOUT_MS: ${COUCHDB_TIMEOUT_MS:-10000}
+      COUCHDB_APP_ROLE: ${COUCHDB_APP_ROLE:-app_member}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+    depends_on:
+      couchdb:
+        condition: service_healthy
+
+  app:
+    build: .
+    image: philmanpower-app:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      API_PORT: "3001"
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_DATABASE: ${COUCHDB_DATABASE:-philmanpower}
+      COUCHDB_USER: ${COUCHDB_USER:?COUCHDB_USER is required}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?COUCHDB_PASSWORD is required}
+      COUCHDB_TIMEOUT_MS: ${COUCHDB_TIMEOUT_MS:-10000}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CORS_ORIGIN: http://localhost:5173
+      LOGIN_RATE_LIMIT_WINDOW_MS: ${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+      LOGIN_RATE_LIMIT_IP_MAX: ${LOGIN_RATE_LIMIT_IP_MAX:-50}
+      LOGIN_RATE_LIMIT_MAX_KEYS: ${LOGIN_RATE_LIMIT_MAX_KEYS:-10000}
+      SMTP_PROVIDER: ${SMTP_PROVIDER:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_TLS: ${SMTP_TLS:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
+      SMTP_ALLOW_CUSTOM_SENDER: ${SMTP_ALLOW_CUSTOM_SENDER:-false}
+      SMTP_ALLOW_INSECURE: ${SMTP_ALLOW_INSECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-false}
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+      SMTP_CONNECTION_TIMEOUT_MS: ${SMTP_CONNECTION_TIMEOUT_MS:-15000}
+      SMTP_GREETING_TIMEOUT_MS: ${SMTP_GREETING_TIMEOUT_MS:-15000}
+      SMTP_SOCKET_TIMEOUT_MS: ${SMTP_SOCKET_TIMEOUT_MS:-45000}
+      SMTP_SEND_CONCURRENCY: ${SMTP_SEND_CONCURRENCY:-3}
+      SMTP_SEND_RETRIES: ${SMTP_SEND_RETRIES:-2}
+      SMTP_RETRY_DELAY_MS: ${SMTP_RETRY_DELAY_MS:-2000}
+    ports:
+      - "127.0.0.1:${API_LOCAL_PORT:-3001}:3001"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      couchdb:
+        condition: service_healthy
+    volumes:
+      - app_uploads_dev:/app/server/uploads
+
+volumes:
+  couchdb_dev_data:
+  app_uploads_dev:

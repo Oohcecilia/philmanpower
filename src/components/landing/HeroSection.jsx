@@ -1,21 +1,21 @@
-import React, { useState } from "react";
+import React from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ScrollReveal from "./ScrollReveal";
 import AnnouncementBanner from "./AnnouncementBanner";
+import { assetPath } from "@/lib/assetPath";
 
 
-const HERO_NURSE = "/images/pages/hero-nurse.png";
-const HERO_CHEF = "/images/pages/hero-chef.png";
-const HERO_ENGINEER = "/images/pages/hero-engineer.png";
+const HERO_NURSE = assetPath("/images/pages/hero-nurse.png");
+const HERO_CHEF = assetPath("/images/pages/hero-chef.png");
+const HERO_ENGINEER = assetPath("/images/pages/hero-engineer.png");
 
 
 
 
 export default function HeroSection() {
     const { t } = useTranslation();
-    const [isScattered, setIsScattered] = useState(false);
 
 
     return (
@@ -26,7 +26,7 @@ export default function HeroSection() {
             {/* 2. Premium High-End Office/Recruitment Image Layer */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
                 <img
-                    src="/images/pages/hero-bg.jpg"
+                    src={assetPath("/images/pages/hero-bg.jpg")}
                     alt="Modern corporate office background"
                     className="w-full h-full object-cover opacity-35 blur-[3px] mix-blend-luminosity scale-105"
                 />
@@ -117,11 +117,7 @@ export default function HeroSection() {
 
                 
                     <div className="lg:col-span-5 relative">
-                        <div
-                            className="relative w-full max-w-md mx-auto lg:max-w-none cursor-pointer"
-                            onClick={() => setIsScattered(!isScattered)}
-                            title="Click to interact"
-                        >
+                        <div className="relative w-full max-w-md mx-auto lg:max-w-none">
                             {/* Background frame */}
                             <motion.div
                                 initial={{ opacity: 0, x: 40, y: 20 }}
@@ -131,15 +127,23 @@ export default function HeroSection() {
                             >
                                 <motion.div
                                     animate={{
-                                        x: isScattered ? 25 : 0,
-                                        y: isScattered ? -125 : 0,
-                                        rotate: isScattered ? 6 : 0,
-                                        scale: isScattered ? 1.03 : 1,
-                                        boxShadow: isScattered
-                                            ? "0px 30px 60px rgba(10, 25, 47, 0.25)"
-                                            : "0px 20px 50px rgba(10, 25, 47, 0.12)"
+                                        // Plays the former click animation once, on load.
+                                        x: [0, 25],
+                                        y: [0, -125],
+                                        rotate: [0, 6, 0],
+                                        scale: [1, 1.03, 1],
+                                        boxShadow: [
+                                            "0px 20px 50px rgba(10, 25, 47, 0.12)",
+                                            "0px 30px 60px rgba(10, 25, 47, 0.25)",
+                                            "0px 20px 50px rgba(10, 25, 47, 0.12)"
+                                        ]
                                     }}
-                                    transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                                    transition={{
+                                        duration: 3,
+                                        delay: 1.4,
+                                        times: [0, 0.45, 1],
+                                        ease: [0.22, 1, 0.36, 1]
+                                    }}
                                     className="w-full h-full rounded-2xl overflow-hidden border border-white/50 bg-white"
                                 >
                                     <img src={HERO_ENGINEER} alt={t("hero.altEngineer")} className="w-full h-full object-cover" />
@@ -155,15 +159,22 @@ export default function HeroSection() {
                             >
                                 <motion.div
                                     animate={{
-                                        x: isScattered ? -30 : 0,
-                                        y: isScattered ? 15 : 0,
-                                        rotate: isScattered ? -5 : 0,
-                                        scale: isScattered ? 1.03 : 1,
-                                        boxShadow: isScattered
-                                            ? "0px 35px 65px rgba(10, 25, 47, 0.25)"
-                                            : "0px 25px 60px rgba(10, 25, 47, 0.15)"
+                                        x: [0, -30],
+                                        y: [0, 15],
+                                        rotate: [0, -5, 0],
+                                        scale: [1, 1.03, 1],
+                                        boxShadow: [
+                                            "0px 25px 60px rgba(10, 25, 47, 0.15)",
+                                            "0px 35px 65px rgba(10, 25, 47, 0.25)",
+                                            "0px 25px 60px rgba(10, 25, 47, 0.15)"
+                                        ]
                                     }}
-                                    transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                                    transition={{
+                                        duration: 3,
+                                        delay: 1.4,
+                                        times: [0, 0.45, 1],
+                                        ease: [0.22, 1, 0.36, 1]
+                                    }}
                                     className="w-full h-full rounded-2xl overflow-hidden border border-white/60 bg-white"
                                 >
                                     <img src={HERO_NURSE} alt={t("hero.altNurse")} className="w-full h-full object-cover" />
@@ -179,15 +190,22 @@ export default function HeroSection() {
                             >
                                 <motion.div
                                     animate={{
-                                        x: isScattered ? 20 : 0,
-                                        y: isScattered ? 25 : 0,
-                                        rotate: isScattered ? 4 : 0,
-                                        scale: isScattered ? 1.05 : 1,
-                                        boxShadow: isScattered
-                                            ? "0px 40px 80px rgba(10, 25, 47, 0.3)"
-                                            : "0px 20px 50px rgba(10, 25, 47, 0.18)"
+                                        x: [0, 20],
+                                        y: [0, 25],
+                                        rotate: [0, 4, 0],
+                                        scale: [1, 1.05, 1],
+                                        boxShadow: [
+                                            "0px 20px 50px rgba(10, 25, 47, 0.18)",
+                                            "0px 40px 80px rgba(10, 25, 47, 0.3)",
+                                            "0px 20px 50px rgba(10, 25, 47, 0.18)"
+                                        ]
                                     }}
-                                    transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                                    transition={{
+                                        duration: 3,
+                                        delay: 1.4,
+                                        times: [0, 0.45, 1],
+                                        ease: [0.22, 1, 0.36, 1]
+                                    }}
                                     className="w-full h-full rounded-2xl overflow-hidden border-4 border-white bg-white"
                                 >
                                     <img src={HERO_CHEF} alt={t("hero.altChef")} className="w-full h-full object-cover" />

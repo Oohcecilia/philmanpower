@@ -9,7 +9,7 @@ import PageHeader from "@/components/admin/PageHeader";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { useToast } from "@/components/ui/use-toast";
 import { logAudit } from "@/lib/adminAudit";
-import { Plus, Pencil, Trash2, GripVertical, X, Check, Upload, Star, ToggleLeft, ToggleRight } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Check, Upload, Star, ToggleLeft, ToggleRight } from "lucide-react";
 import { getImageUrl } from "@/lib/imageUrl";
 
 function FieldInput({ field, value, onChange }) {
@@ -74,35 +74,44 @@ export default function AdminListPage({ title, description, entityName, fields, 
   const cancelEdit = () => { setEditingId(null); setEditForm({}); };
 
   const saveEdit = async () => {
-    const ent = await getEntity();
-    const prev = items.find(i => i.id === editingId);
-    await ent.update(editingId, editForm);
-    setItems(p => p.map(i => i.id === editingId ? { ...i, ...editForm } : i));
-    await logAudit({ action: "Updated", section: auditSection || title, description: `Edited: ${editForm[fields[0].key]}`, previousValue: prev, newValue: editForm });
-    toast({ title: "Saved" });
-    cancelEdit();
+    try {
+      const ent = await getEntity();
+      const prev = items.find(i => i.id === editingId);
+      await ent.update(editingId, editForm);
+      setItems(p => p.map(i => i.id === editingId ? { ...i, ...editForm } : i));
+      await logAudit({ action: "Updated", section: auditSection || title, description: `Edited: ${editForm[fields[0].key]}`, previousValue: prev, newValue: editForm });
+      cancelEdit();
+    } catch (err) {
+      toast({ title: "Could not save changes", description: err.message, variant: "destructive" });
+    }
   };
 
   const handleAdd = async () => {
-    const ent = await getEntity();
-    const maxOrder = items.reduce((m, i) => Math.max(m, i[orderField] || 0), 0);
-    const data = { ...addForm, [orderField]: maxOrder + 1, is_active: true };
-    const created = await ent.create(data);
-    setItems(p => [...p, created]);
-    await logAudit({ action: "Created", section: auditSection || title, description: `Added: ${addForm[fields[0].key]}` });
-    toast({ title: "Added" });
-    setShowAdd(false);
-    setAddForm({});
+    try {
+      const ent = await getEntity();
+      const maxOrder = items.reduce((m, i) => Math.max(m, i[orderField] || 0), 0);
+      const data = { ...addForm, [orderField]: maxOrder + 1, is_active: true };
+      const created = await ent.create(data);
+      setItems(p => [...p, created]);
+      await logAudit({ action: "Created", section: auditSection || title, description: `Added: ${addForm[fields[0].key]}` });
+      setShowAdd(false);
+      setAddForm({});
+    } catch (err) {
+      toast({ title: "Could not add the item", description: err.message, variant: "destructive" });
+    }
   };
 
   const handleDelete = async () => {
-    const ent = await getEntity();
-    const item = items.find(i => i.id === deleteId);
-    await ent.delete(deleteId);
-    setItems(p => p.filter(i => i.id !== deleteId));
-    await logAudit({ action: "Deleted", section: auditSection || title, description: `Deleted: ${item?.[fields[0].key]}` });
-    toast({ title: "Deleted" });
-    setDeleteId(null);
+    try {
+      const ent = await getEntity();
+      const item = items.find(i => i.id === deleteId);
+      await ent.delete(deleteId);
+      setItems(p => p.filter(i => i.id !== deleteId));
+      await logAudit({ action: "Deleted", section: auditSection || title, description: `Deleted: ${item?.[fields[0].key]}` });
+      setDeleteId(null);
+    } catch (err) {
+      toast({ title: "Could not delete the item", description: err.message, variant: "destructive" });
+    }
   };
 
   const toggleActive = async (item) => {

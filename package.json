@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "deploy": "cross-env VITE_BASE_PATH=/philmanpower/ npm run build && gh-pages -d dist --dotfiles",
+    "test": "npm run test:integration",
+    "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.cjs",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",

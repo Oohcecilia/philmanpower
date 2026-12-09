@@ -4,25 +4,26 @@ import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import ScrollReveal from "./ScrollReveal";
 import SectionLabel from "./SectionLabel";
+import { assetPath } from "@/lib/assetPath";
 
 export default function IndustriesSection() {
   const { t } = useTranslation();
 
   const industries = [
     {
-      image: "/expertise/healthcare_&_nursing.webp",
+      image: assetPath("/expertise/healthcare_&_nursing.png"),
       title: t("industries.healthcareTitle"),
       desc: t("industries.healthcareDesc"),
       roles: [t("industries.healthcareRole1"), t("industries.healthcareRole2"), t("industries.healthcareRole3")],
     },
     {
-      image: "/expertise/hospitality_&_gastronomy.webp",
+      image: assetPath("/expertise/hospitality_&_gastronomy.webp"),
       title: t("industries.hospitalityTitle"),
       desc: t("industries.hospitalityDesc"),
       roles: [t("industries.hospitalityRole1"), t("industries.hospitalityRole2"), t("industries.hospitalityRole3")],
     },
     {
-      image: "/expertise/technical_&_skilled_trades.jpg",
+      image: assetPath("/expertise/technical_&_skilled_trades.png"),
       title: t("industries.technicalTitle"),
       desc: t("industries.technicalDesc"),
       roles: [t("industries.technicalRole1"), t("industries.technicalRole2"), t("industries.technicalRole3")],

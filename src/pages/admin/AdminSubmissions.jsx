@@ -4,7 +4,7 @@ import AdminGuard from "@/components/admin/AdminGuard";
 import PageHeader from "@/components/admin/PageHeader";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, Trash2, CheckCircle, AlertTriangle, Eye, Download } from "lucide-react";
+import { Search, Trash2, CheckCircle, AlertTriangle, Download } from "lucide-react";
 
 const STATUS_COLORS = {
   new: "bg-orange-50 text-orange-600 border-orange-100",
@@ -24,9 +24,15 @@ export default function AdminSubmissions() {
 
   const load = async () => {
     setLoading(true);
-    entity = await jsonService.getEntity('ContactSubmission');
-    entity.list("-created_date", 200)
-      .then(r => { setItems(r); setLoading(false); });
+    try {
+      entity = await jsonService.getEntity('ContactSubmission');
+      const r = await entity.list("-created_date", 200);
+      setItems(r);
+    } catch (err) {
+      toast({ title: "Failed to load submissions", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -39,19 +45,25 @@ export default function AdminSubmissions() {
   });
 
   const updateStatus = async (id, status) => {
-    const e = await jsonService.getEntity('ContactSubmission');
-    await e.update(id, { status });
-    setItems(p => p.map(i => i.id === id ? { ...i, status } : i));
-    toast({ title: "Updated", description: `Marked as ${status}.` });
+    try {
+      const e = await jsonService.getEntity('ContactSubmission');
+      await e.update(id, { status });
+      setItems(p => p.map(i => i.id === id ? { ...i, status } : i));
+    } catch (err) {
+      toast({ title: "Could not update the submission", description: err.message, variant: "destructive" });
+    }
   };
 
   const handleDelete = async () => {
-    const e = await jsonService.getEntity('ContactSubmission');
-    await e.delete(deleteId);
-    setItems(p => p.filter(i => i.id !== deleteId));
-    setDeleteId(null);
-    if (selected?.id === deleteId) setSelected(null);
-    toast({ title: "Deleted" });
+    try {
+      const e = await jsonService.getEntity('ContactSubmission');
+      await e.delete(deleteId);
+      setItems(p => p.filter(i => i.id !== deleteId));
+      setDeleteId(null);
+      if (selected?.id === deleteId) setSelected(null);
+    } catch (err) {
+      toast({ title: "Could not delete the submission", description: err.message, variant: "destructive" });
+    }
   };
 
   const exportCSV = () => {

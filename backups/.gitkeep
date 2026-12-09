@@ -1,0 +1,4 @@
+# CouchDB backup archives are written here (gitignored).
+# The directory is mounted into the one-shot backup/restore containers at
+# /app/backups. Ensure it is writable by uid 1000 (the container user):
+#   sudo chown -R 1000:1000 backups

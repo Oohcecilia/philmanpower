@@ -1,5 +1,11 @@
 # Deployment Guide — Image Upload & Serving
 
+> **Superseded (2026-12-03):** application data is now stored in CouchDB and the
+> app is deployed with Docker Compose. See **[INFRASTRUCTURE.md](INFRASTRUCTURE.md)**
+> for the authoritative deployment, migration, backup and restore procedures.
+> This document is retained for background on the `/uploads` image pipeline, and
+> the `npm run seed` step it references is retired.
+
 ## Table of Contents
 
 1. [Root Cause Analysis](#1-root-cause-analysis)
@@ -102,11 +108,84 @@ Apply the same `getImageUrl()` wrapper to their `<img>` tags if needed.
 | `API_PORT` | No | `3001` | Port the Express server listens on |
 | `CORS_ORIGIN` | Production | `http://localhost:5173` | Comma-separated allowed CORS origins. Must include the production frontend URL. |
 | `JWT_SECRET` | Production | (none) | Secret for JWT token signing. Generate with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `SMTP_HOST` | For email | (none) | SMTP server host |
-| `SMTP_PORT` | For email | (none) | SMTP server port |
-| `SMTP_USER` | For email | (none) | SMTP username |
-| `SMTP_PASS` | For email | (none) | SMTP password |
-| `EMAIL_FROM` | For email | (none) | From address for outgoing emails |
+| `SMTP_PROVIDER` | For campaign email | (none) | Preset: `gmail`, `outlook`, `yahoo`, `resend`, `sendgrid`, `mailgun`, `postmark`, `ses`, `custom`. Supplies host/port/encryption/default username. |
+| `SMTP_HOST` | For campaign email | preset | SMTP server host; overrides the preset. Empty (without a preset) disables campaign sending. |
+| `SMTP_PORT` | No | preset (587) | SMTP server port |
+| `SMTP_TLS` | No | preset / port | `ssl` (implicit TLS, usually 465), `starttls` (usually 587) or `none` (local test server only) |
+| `SMTP_SECURE` | No | `false` | Legacy alias: `true` means implicit TLS. Prefer `SMTP_TLS`. |
+| `SMTP_USER` | No | preset | SMTP username. `SMTP_USERNAME` is accepted as an alias. |
+| `SMTP_PASSWORD` | No | (none) | SMTP password; `SMTP_PASSWORD_FILE` is also supported |
+| `SMTP_FROM` | For campaign email | (none) | Fallback sender, e.g. `PhilManPower <hello@example.com>` |
+| `SMTP_REPLY_TO` | No | (none) | Optional Reply-To address |
+| `SMTP_ALLOW_CUSTOM_SENDER` | No | `false` | Allow a campaign sender outside the provider's authorized domain. When false (default) such a sender is replaced by `SMTP_FROM` and the substitution is shown in the UI. |
+| `SMTP_SEND_RETRIES` | No | `2` | Extra attempts per recipient for temporary SMTP failures (connection errors, 4xx deferrals) |
+| `SMTP_RETRY_DELAY_MS` | No | `2000` | Base delay between retries (doubles per attempt) |
+| `SMTP_ALLOW_INSECURE` | No | `false` | Allow plaintext SMTP for a local test server only |
+| `SMTP_REQUIRE_TLS` | No | `false` | Legacy: require STARTTLS (now implied by `SMTP_TLS=starttls`) |
+| `SMTP_SEND_CONCURRENCY` | No | `3` | Concurrent deliveries per campaign (max 10) |
+
+#### Switching email providers
+
+Sending is provider-independent: the transport reads the provider preset and
+environment overrides at send time, so changing providers needs no code change
+and no rebuild of anything except the container environment.
+
+```bash
+# Example: Resend
+SMTP_PROVIDER=resend
+SMTP_USER=resend
+SMTP_PASSWORD=re_xxxxxxxx
+SMTP_FROM="Reports <reports@your-verified-domain.com>"
+
+# Example: Gmail / Google Workspace (App Password required)
+SMTP_PROVIDER=gmail
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=<16-character app password>
+SMTP_FROM="You <you@gmail.com>"
+
+# Example: Microsoft 365 (SMTP AUTH must be enabled for the mailbox)
+SMTP_PROVIDER=outlook
+SMTP_USER=you@yourcompany.com
+SMTP_PASSWORD=<mailbox password or app password>
+SMTP_FROM="You <you@yourcompany.com>"
+
+# Example: custom server on implicit TLS
+SMTP_PROVIDER=custom
+SMTP_HOST=mail.yourcompany.com
+SMTP_PORT=465
+SMTP_TLS=ssl
+SMTP_USER=no-reply@yourcompany.com
+SMTP_PASSWORD=<smtp password>
+```
+
+Campaign delivery is provider-independent but sender-aware: hosted providers
+only accept a From address on a domain they have authorized. If a campaign
+sender is on another domain it is replaced by `SMTP_FROM` (never sent and
+rejected per recipient), the substitution is shown in the send confirmation and
+stored on the campaign, and a warning is logged. Set
+`SMTP_ALLOW_CUSTOM_SENDER=true` only if the provider rewrites unknown senders.
+
+Each recipient is logged to the container stdout with the campaign id, the
+address and the provider's reason (`docker logs <app-container> | grep campaign`).
+The same events are shown in **Admin → Campaigns → Delivery log** (the
+scroll icon on a campaign), which refreshes while a send runs and merges the
+stored per-recipient results, so a failed send can be diagnosed without shell
+access. Log events are stored in CouchDB, so the log of an earlier send is still
+available after the app restarts.
+Temporary failures are retried automatically with backoff and a recipient is
+recorded exactly once, so retries cannot produce duplicate emails; permanent
+failures (authentication, rejected sender/recipient, TLS) are not retried and
+mark that recipient failed without stopping the rest of the campaign.
+
+Real credentials belong only in `.env`/`.env.docker` (chmod 600) or a
+`SMTP_PASSWORD_FILE` secret — never in the repository. `GET /api/crm/mail/status`
+shows the resolved provider, host, port, encryption and a masked username; it
+never returns the password. Admins can send one real message from
+**Admin → Campaigns → Send test email** (or `POST /api/crm/mail/test` with
+`{"to": "you@example.com"}`) to verify connection, authentication and sender
+before running a campaign. Authentication, connection, TLS and sender-rejection
+failures come back as actionable messages that include the provider's own
+response.
 
 ### Example `.env` file for production
 

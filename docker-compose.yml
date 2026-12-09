@@ -1,0 +1,253 @@
+name: philmanpower
+
+# Shared image definition for the application and one-shot operations services.
+x-app-image: &app-image
+  image: philmanpower-app:latest
+  build:
+    context: .
+    dockerfile: Dockerfile
+    args:
+      RECAPTCHA_SITE_KEY: ${RECAPTCHA_SITE_KEY:-}
+
+# Credentials for operational scripts. Admin credentials are only present in
+# the one-shot init/migrate/backup/restore containers and the CouchDB service;
+# the long-running application container never receives them.
+x-ops-environment: &ops-environment
+  COUCHDB_URL: http://couchdb:5984
+  COUCHDB_DATABASE: ${COUCHDB_DATABASE:-philmanpower}
+  COUCHDB_ADMIN_USER: ${COUCHDB_ADMIN_USER:?COUCHDB_ADMIN_USER is required}
+  COUCHDB_ADMIN_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:?COUCHDB_ADMIN_PASSWORD is required}
+  COUCHDB_USER: ${COUCHDB_USER:?COUCHDB_USER is required}
+  COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?COUCHDB_PASSWORD is required}
+  COUCHDB_TIMEOUT_MS: ${COUCHDB_TIMEOUT_MS:-10000}
+  COUCHDB_APP_ROLE: ${COUCHDB_APP_ROLE:-app_member}
+  ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  ADMIN_NAME: ${ADMIN_NAME:-}
+  BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-14}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ── Database ──────────────────────────────────────────────────────────────
+  # No published ports: reachable only from the internal network.
+  couchdb:
+    image: couchdb:3.4.2
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_ADMIN_USER:?COUCHDB_ADMIN_USER is required}
+      COUCHDB_PASSWORD: ${COUCHDB_ADMIN_PASSWORD:?COUCHDB_ADMIN_PASSWORD is required}
+      # Extra configuration is loaded from outside /opt/couchdb: the official
+      # entrypoint's ownership sweep fails on read-only bind mounts there.
+      COUCHDB_INI_FILES: "/opt/couchdb/etc/default.ini /opt/couchdb/etc/local.ini /opt/couchdb/etc/local.d/*.ini /etc/couchdb/10-single-node.ini"
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+      - ./docker/couchdb/10-single-node.ini:/etc/couchdb/10-single-node.ini:ro
+    networks:
+      - internal
+    healthcheck:
+      # CouchDB requires authentication for all requests, so the probe
+      # authenticates too. Credentials are expanded inside the container.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -u \"$${COUCHDB_USER}:$${COUCHDB_PASSWORD}\" http://127.0.0.1:5984/_up >/dev/null || exit 1"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    stop_grace_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+  # ── One-shot initialisation (database, security, views, indexes) ──────────
+  init:
+    <<: *app-image
+    # Keep the persisted least-privilege CouchDB account synchronized with the
+    # configured secret. This is idempotent and prevents a stale account
+    # password from blocking every subsequent Compose startup.
+    entrypoint: ["node", "server/scripts/init-db.js", "--rotate-app-password"]
+    restart: "no"
+    environment: *ops-environment
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  # ── Application ───────────────────────────────────────────────────────────
+  app:
+    <<: *app-image
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      API_PORT: "3001"
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_DATABASE: ${COUCHDB_DATABASE:-philmanpower}
+      COUCHDB_USER: ${COUCHDB_USER:?COUCHDB_USER is required}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?COUCHDB_PASSWORD is required}
+      COUCHDB_TIMEOUT_MS: ${COUCHDB_TIMEOUT_MS:-10000}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      LOGIN_RATE_LIMIT_WINDOW_MS: ${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+      LOGIN_RATE_LIMIT_IP_MAX: ${LOGIN_RATE_LIMIT_IP_MAX:-50}
+      LOGIN_RATE_LIMIT_MAX_KEYS: ${LOGIN_RATE_LIMIT_MAX_KEYS:-10000}
+      SMTP_PROVIDER: ${SMTP_PROVIDER:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_TLS: ${SMTP_TLS:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
+      SMTP_ALLOW_CUSTOM_SENDER: ${SMTP_ALLOW_CUSTOM_SENDER:-false}
+      SMTP_ALLOW_INSECURE: ${SMTP_ALLOW_INSECURE:-false}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-false}
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+      SMTP_CONNECTION_TIMEOUT_MS: ${SMTP_CONNECTION_TIMEOUT_MS:-15000}
+      SMTP_GREETING_TIMEOUT_MS: ${SMTP_GREETING_TIMEOUT_MS:-15000}
+      SMTP_SOCKET_TIMEOUT_MS: ${SMTP_SOCKET_TIMEOUT_MS:-45000}
+      SMTP_SEND_CONCURRENCY: ${SMTP_SEND_CONCURRENCY:-3}
+      SMTP_SEND_RETRIES: ${SMTP_SEND_RETRIES:-2}
+      SMTP_RETRY_DELAY_MS: ${SMTP_RETRY_DELAY_MS:-2000}
+      RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
+      RECAPTCHA_SECRET_KEY_FILE: ${RECAPTCHA_SECRET_KEY_FILE:-}
+      RECAPTCHA_TIMEOUT_MS: ${RECAPTCHA_TIMEOUT_MS:-10000}
+      CONSULTATION_RATE_LIMIT_MAX: ${CONSULTATION_RATE_LIMIT_MAX:-5}
+      CONSULTATION_RATE_LIMIT_WINDOW_MS: ${CONSULTATION_RATE_LIMIT_WINDOW_MS:-900000}
+      CONSULTATION_RATE_LIMIT_MAX_KEYS: ${CONSULTATION_RATE_LIMIT_MAX_KEYS:-10000}
+      CONSULTATION_MAX_ATTACHMENT_MB: ${CONSULTATION_MAX_ATTACHMENT_MB:-5}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      couchdb:
+        condition: service_healthy
+    volumes:
+      - app_uploads:/app/server/uploads
+    expose:
+      - "3001"
+    networks:
+      - edge
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+
+  # ── HTTPS reverse proxy ───────────────────────────────────────────────────
+  caddy:
+    image: caddy:2.9.1-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - edge
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
+
+  # ── Operations (run manually, see docs) ───────────────────────────────────
+  migrate:
+    <<: *app-image
+    profiles: ["ops"]
+    entrypoint: ["node", "server/scripts/migrate.js"]
+    environment: *ops-environment
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    volumes:
+      - ./server/data:/app/server/data:ro
+      - ./server/migration-reports:/app/server/migration-reports
+      - ./backups:/app/backups
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  backup:
+    <<: *app-image
+    profiles: ["ops"]
+    entrypoint: ["node", "server/scripts/backup.js"]
+    environment: *ops-environment
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    volumes:
+      - ./backups:/app/backups
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  restore:
+    <<: *app-image
+    profiles: ["ops"]
+    entrypoint: ["node", "server/scripts/restore.js"]
+    environment: *ops-environment
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    volumes:
+      - ./backups:/app/backups:ro
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+volumes:
+  couchdb_data:
+  app_uploads:
+  caddy_data:
+  caddy_config:
+
+networks:
+  # Public-facing hop: Caddy <-> app only.
+  edge:
+  # Private hop: app <-> CouchDB, plus one-shot operations containers.
+  # `internal: true` means Docker does not attach a gateway, so CouchDB has no
+  # route to or from the host's external interfaces.
+  internal:
+    internal: true
