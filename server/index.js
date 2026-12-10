@@ -11,7 +11,8 @@ const PORT = Number.parseInt(process.env.API_PORT || '3001', 10);
 const isProduction = process.env.NODE_ENV === 'production';
 
 app.disable('x-powered-by');
-// Behind Caddy: trust exactly one proxy hop for client IP / protocol.
+// Behind a host-level reverse proxy (Caddy/nginx): trust exactly one proxy hop
+// for client IP / protocol.
 app.set('trust proxy', 1);
 
 // CORS: explicit allow-list only. In production, an empty list means

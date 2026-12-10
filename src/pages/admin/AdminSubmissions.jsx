@@ -67,8 +67,8 @@ export default function AdminSubmissions() {
   };
 
   const exportCSV = () => {
-    const rows = [["Name","Company","Email","Phone","Country","Industry","Employees","Start Date","Message","Status","Date"]];
-    filtered.forEach(i => rows.push([i.name,i.company,i.email,i.phone,i.country,i.industry,i.employees_needed,i.start_date,i.message,i.status,i.created_date]));
+    const rows = [["Name","Company","Email","Phone","Country","Industry","Message","Status","Date"]];
+    filtered.forEach(i => rows.push([i.name,i.company,i.email,i.phone,i.country,i.industry,i.message,i.status,i.created_date]));
     const csv = rows.map(r => r.map(c => `"${(c||"").replace(/"/g,'""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
@@ -181,8 +181,6 @@ export default function AdminSubmissions() {
                 ["Company", selected.company],
                 ["Country", selected.country],
                 ["Industry", selected.industry],
-                ["Employees Needed", selected.employees_needed],
-                ["Start Date", selected.start_date],
               ].map(([k, v]) => v ? (
                 <div key={k}>
                   <dt className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{k}</dt>

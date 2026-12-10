@@ -8,7 +8,19 @@ import Recaptcha, { recaptchaConfigured } from "./Recaptcha";
 
 const initialForm = {
   name: "", company: "", email: "", phone: "", country: "",
-  industry: "", employees_needed: "", start_date: "", message: "",
+  industry: "", message: "",
+};
+
+// Phone is optional, but when given it must look like a real number: an optional
+// leading +, then digits with spaces, dashes, dots or brackets, 7–15 digits total.
+const PHONE_ALLOWED = /^\+?[0-9][0-9\s\-().]*$/;
+const phoneError = (value) => {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  const digits = trimmed.replace(/\D/g, "");
+  return PHONE_ALLOWED.test(trimmed) && digits.length >= 7 && digits.length <= 15
+    ? ""
+    : "Please enter a valid phone number, e.g. +49 30 1234567.";
 };
 
 export default function ContactSection() {
@@ -20,6 +32,7 @@ export default function ContactSection() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const [error, setError] = useState("");
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
   const update = (field) => (e) =>
     setForm((p) => ({ ...p, [field]: e.target.value }));
@@ -27,6 +40,10 @@ export default function ContactSection() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (phoneError(form.phone)) {
+      setPhoneTouched(true);
+      return;
+    }
     if (!recaptchaConfigured) {
       setError("CAPTCHA verification is not configured. Please try again later.");
       return;
@@ -39,7 +56,7 @@ export default function ContactSection() {
     try {
       await jsonService.integrations.Core.SendEmail({
         to: import.meta.env.VITE_CONTACT_EMAIL || "info@philmanpower.com",
-        subject: `New Consultation Request from ${form.name} — ${form.company}`,
+        subject: `New Consultation Request from ${form.name}${form.company ? ` — ${form.company}` : ""}`,
         file,
         captchaToken,
         body: `
@@ -49,8 +66,6 @@ Email: ${form.email}
 Phone: ${form.phone}
 Country: ${form.country}
 Industry: ${form.industry}
-Employees Needed: ${form.employees_needed}
-Preferred Start Date: ${form.start_date}
 Message: ${form.message}
         `.trim(),
       });
@@ -69,8 +84,13 @@ Message: ${form.message}
   };
 
   const inputClass =
-    "w-full px-4 py-3.5 rounded-xl bg-slate-mist border border-transparent text-navy text-sm placeholder:text-navy/35 focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold/20 transition-all duration-200";
+    "w-full px-4 py-3.5 rounded-xl bg-slate-mist border text-navy text-sm placeholder:text-navy/35 focus:outline-none focus:ring-1 transition-all duration-200";
+  const inputBorder = (invalid) =>
+    invalid
+      ? "border-red-400 focus:border-red-400 focus:ring-red-200"
+      : "border-transparent focus:border-gold focus:ring-gold/20";
   const labelClass = "block text-xs font-semibold text-navy/60 mb-1.5 tracking-wide uppercase";
+  const phoneInvalid = phoneTouched && !!phoneError(form.phone);
 
   const countries = [t("regions.germany"), t("regions.austria"), t("regions.spain")];
 
@@ -140,33 +160,42 @@ Message: ${form.message}
                     <label className={labelClass}>{t("contact.formFullName")} *</label>
                     <input
                       required value={form.name} onChange={update("name")}
-                      placeholder={t("contact.formFullNamePlaceholder")} className={inputClass}
+                      placeholder={t("contact.formFullNamePlaceholder")} className={`${inputClass} ${inputBorder(false)}`}
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>{t("contact.formCompany")} *</label>
+                    <label className={labelClass}>{t("contact.formCompany")}</label>
                     <input
-                      required value={form.company} onChange={update("company")}
-                      placeholder={t("contact.formCompanyPlaceholder")} className={inputClass}
+                      value={form.company} onChange={update("company")}
+                      placeholder={t("contact.formCompanyPlaceholder")} className={`${inputClass} ${inputBorder(false)}`}
                     />
                   </div>
                   <div>
                     <label className={labelClass}>{t("contact.formEmail")} *</label>
                     <input
                       required type="email" value={form.email} onChange={update("email")}
-                      placeholder={t("contact.formEmailPlaceholder")} className={inputClass}
+                      placeholder={t("contact.formEmailPlaceholder")} className={`${inputClass} ${inputBorder(false)}`}
                     />
                   </div>
                   <div>
                     <label className={labelClass}>{t("contact.formPhone")}</label>
                     <input
-                      value={form.phone} onChange={update("phone")}
-                      placeholder={t("contact.formPhonePlaceholder")} className={inputClass}
+                      type="tel" value={form.phone} onChange={update("phone")}
+                      onBlur={() => setPhoneTouched(true)}
+                      aria-invalid={phoneInvalid}
+                      aria-describedby={phoneInvalid ? "contact-phone-error" : undefined}
+                      placeholder={t("contact.formPhonePlaceholder")}
+                      className={`${inputClass} ${inputBorder(phoneInvalid)}`}
                     />
+                    {phoneInvalid && (
+                      <p id="contact-phone-error" className="mt-1.5 text-xs text-red-600">
+                        {phoneError(form.phone)}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className={labelClass}>{t("contact.formCountry")} *</label>
-                    <select required value={form.country} onChange={update("country")} className={inputClass}>
+                    <select required value={form.country} onChange={update("country")} className={`${inputClass} ${inputBorder(false)}`}>
                       <option value="">{t("contact.formCountryPlaceholder")}</option>
                       {countries.map((c) => (
                         <option key={c} value={c}>{c}</option>
@@ -175,27 +204,12 @@ Message: ${form.message}
                   </div>
                   <div>
                     <label className={labelClass}>{t("contact.formIndustry")} *</label>
-                    <select required value={form.industry} onChange={update("industry")} className={inputClass}>
+                    <select required value={form.industry} onChange={update("industry")} className={`${inputClass} ${inputBorder(false)}`}>
                       <option value="">{t("contact.formIndustryPlaceholder")}</option>
                       {industryOptions.map((ind) => (
                         <option key={ind} value={ind}>{ind}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className={labelClass}>{t("contact.formEmployeesNeeded")}</label>
-                    <input
-                      type="number" min="1" value={form.employees_needed}
-                      onChange={update("employees_needed")}
-                      placeholder={t("contact.formEmployeesNeededPlaceholder")} className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>{t("contact.formStartDate")}</label>
-                    <input
-                      type="date" value={form.start_date}
-                      onChange={update("start_date")} className={inputClass}
-                    />
                   </div>
                 </div>
 
@@ -204,7 +218,7 @@ Message: ${form.message}
                   <textarea
                     required rows={4} value={form.message} onChange={update("message")}
                     placeholder={t("contact.formMessagePlaceholder")}
-                    className={inputClass + " resize-none"}
+                    className={`${inputClass} ${inputBorder(false)} resize-none`}
                   />
                 </div>
 

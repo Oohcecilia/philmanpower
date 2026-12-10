@@ -61,8 +61,6 @@ function submissionForm({ captchaToken, file, email = 'consultation@example.com'
   form.append('phone', '123');
   form.append('country', 'Germany');
   form.append('industry', 'Healthcare');
-  form.append('employees_needed', '2');
-  form.append('start_date', '2026-01-01');
   form.append('message', message || 'Please contact me.');
   if (captchaToken) form.append('captcha_token', captchaToken);
   if (file) form.append('attachment', new Blob([file.buffer], { type: file.type }), file.name);
@@ -132,6 +130,15 @@ describe('consultation reCAPTCHA verification', () => {
     const saved = (await submissions()).find((s) => s.id === result.data.id);
     assert.ok(saved, 'submission should be stored');
     assert.equal(saved.email, 'consultation@example.com');
+  });
+
+  test('accepts a submission without a company', async () => {
+    const form = submissionForm({ captchaToken: GOOD_TOKEN });
+    form.delete('company');
+    const result = await submit(form);
+    assert.equal(result.status, 200);
+    const saved = (await submissions()).find((s) => s.id === result.data.id);
+    assert.equal(saved.company, '');
   });
 });
 

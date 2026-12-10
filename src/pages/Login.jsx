@@ -149,9 +149,7 @@ export default function Login() {
 
         <div className="space-y-2 flex justify-center">
           {recaptchaConfigured ? (
-            <div className="overflow-x-auto rounded-xl">
               <Recaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
-            </div>
           ) : (
             <p className="rounded-xl bg-slate-mist px-4 py-3 text-xs leading-relaxed text-navy/60">
               Verification is not configured on this server yet, so sign-in is

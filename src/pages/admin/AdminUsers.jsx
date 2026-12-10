@@ -314,7 +314,7 @@ export default function AdminUsers() {
             />
             <p className="mt-1 text-[11px] text-slate-400">
               {editing ? "Leave blank to keep the current password. " : ""}
-              At least {MIN_PASSWORD_LENGTH} characters; any characters are allowed.
+              Any characters are allowed.
             </p>
           </div>
 

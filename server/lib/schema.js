@@ -42,8 +42,6 @@ const ENTITY_DEFS = {
       phone: 'string',
       country: 'string',
       industry: 'string',
-      employees_needed: 'string',
-      start_date: 'string',
       message: 'string',
       status: 'string',
       file_url: 'string',

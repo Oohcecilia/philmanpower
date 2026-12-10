@@ -143,6 +143,11 @@ services:
         condition: service_healthy
     volumes:
       - app_uploads:/app/server/uploads
+    # Published on the loopback interface only. A host-level reverse proxy
+    # (e.g. Caddy installed on the server) reaches the app here; CouchDB stays
+    # unpublished. Override APP_PORT in .env if 8080 is taken.
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:3001"
     expose:
       - "3001"
     networks:
@@ -159,32 +164,6 @@ services:
         limits:
           cpus: "1.0"
           memory: 512m
-
-  # ── HTTPS reverse proxy ───────────────────────────────────────────────────
-  caddy:
-    image: caddy:2.9.1-alpine
-    restart: unless-stopped
-    ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-      - "${HTTPS_PORT:-443}:443/udp"
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      app:
-        condition: service_healthy
-    networks:
-      - edge
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 128m
 
   # ── Operations (run manually, see docs) ───────────────────────────────────
   migrate:
@@ -240,11 +219,10 @@ services:
 volumes:
   couchdb_data:
   app_uploads:
-  caddy_data:
-  caddy_config:
 
 networks:
-  # Public-facing hop: Caddy <-> app only.
+  # Host-facing hop for the app's published loopback port. The reverse proxy
+  # runs on the host (not in Compose); CouchDB never joins this network.
   edge:
   # Private hop: app <-> CouchDB, plus one-shot operations containers.
   # `internal: true` means Docker does not attach a gateway, so CouchDB has no

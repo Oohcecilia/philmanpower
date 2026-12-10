@@ -78,8 +78,6 @@ router.post('/send', (req, res, next) => {
       phone: field(req, 'phone', 'Phone'),
       country: field(req, 'country', 'Country'),
       industry: field(req, 'industry', 'Industry'),
-      employees_needed: field(req, 'employees_needed', 'Employees Needed'),
-      start_date: field(req, 'start_date', 'Preferred Start Date'),
       message: field(req, 'message', 'Message'),
     };
 
@@ -107,8 +105,6 @@ router.post('/send', (req, res, next) => {
       phone: submission.phone,
       country: submission.country,
       industry: submission.industry,
-      employees_needed: submission.employees_needed,
-      start_date: submission.start_date,
       message: submission.message,
       status: 'new',
       ...(attachment ? { file_url: attachment.url } : {}),

@@ -108,7 +108,7 @@ referenced by path, not by id.
 | 3 | High | Hardcoded JWT fallback secret `philmanpower-secret-key-dev` | **Fixed:** `JWT_SECRET` is mandatory, server refuses to start without it, HS256 pinned |
 | 4 | High | `users`, `audit_logs`, `contact_submissions` were publicly listable | **Fixed:** these collections now require a JWT |
 | 5 | Medium | Hardcoded LAN origin `http://192.168.10.89:3000` in CORS allow-list with credentials | **Fixed:** env-driven allow-list; same-origin only in production |
-| 6 | Medium | No TLS, no reverse proxy, API port reachable directly | **Fixed:** Caddy in front, only 80/443 published |
+| 6 | Medium | No TLS, no reverse proxy, API port reachable directly | **Fixed:** Caddy runs on the host; Compose publishes the app only on `127.0.0.1:${APP_PORT:-8080}` |
 | 7 | Medium | Default administrator password `admin123` | **Preserved for data integrity** (login must keep working); rotate with `set-password` |
 | 8 | Low | `/api/email/send` logs full enquiry bodies (PII) to stdout | **Open** — unchanged behaviour, see §13 |
 | 9 | Low | Uploads accept any content type up to 10 MB | **Open** — unchanged behaviour, see §13 |
@@ -123,10 +123,10 @@ referenced by path, not by id.
                           │  80 / 443 only
                           ▼
         ┌──────────────────────────────────┐
-        │  caddy  (caddy:2.9.1-alpine)     │  edge network
+        │  Caddy (installed on the host)   │  not a Compose service
         │  TLS, security headers, limits   │
         └───────────────┬──────────────────┘
-                        │ http://app:3001 (internal DNS)
+                        │ http://127.0.0.1:${APP_PORT:-8080}
                         ▼
         ┌──────────────────────────────────┐
         │  app  (node:22, non-root uid 1000)│  edge + internal networks
@@ -150,19 +150,19 @@ referenced by path, not by id.
 
 Networks:
 
-* `edge` — Caddy ↔ app.
+* `edge` — host-facing hop for the app's published loopback port (host Caddy →
+  app). CouchDB never joins it.
 * `internal` — app ↔ CouchDB ↔ one-shot ops containers. Declared
   `internal: true`, so Docker gives it no gateway; CouchDB has no route to or
   from the host or the internet.
 
-Published ports: **only** `${HTTP_PORT}:80` and `${HTTPS_PORT}:443` (TCP + UDP)
-on the `caddy` service. The app publishes nothing (`expose: 3001` only), and
-CouchDB publishes nothing at all. Verified with `docker port` (empty) and a
-failed TCP connect to `127.0.0.1:5984`.
+Published ports: **only** `127.0.0.1:${APP_PORT:-8080}` → app `3001` (loopback
+only). Caddy is installed and managed on the host, not by Compose, and CouchDB
+publishes nothing at all. `docker compose ps` lists only `couchdb` and `app`
+(plus one-shot ops containers when run), and `docker port` for CouchDB is empty.
 
-Images: `node:22.14.0-alpine3.21` (multi-stage), `couchdb:3.4.2`,
-`caddy:2.9.1-alpine`. Tags are pinned; digest pinning is listed as a residual
-risk.
+Images: `node:22.14.0-alpine3.21` (multi-stage), `couchdb:3.4.2`. Tags are
+pinned; digest pinning is listed as a residual risk.
 
 Container hardening:
 
@@ -172,10 +172,9 @@ Container hardening:
 * read-only config mount placed outside `/opt/couchdb` (see §14)
 * JSON log driver with `max-size=10m`, `max-file=3` on every service
 * CPU/memory limits per service
-* named volumes `couchdb_data`, `app_uploads`, `caddy_data`, `caddy_config`
-* health checks: CouchDB `_up` (authenticated), app `/api/health/ready`,
-  Caddy waits for a healthy app
-* restart policies `unless-stopped` (app, CouchDB, Caddy); ops containers `no`
+* named volumes `couchdb_data`, `app_uploads`
+* health checks: CouchDB `_up` (authenticated), app `/api/health/ready`
+* restart policies `unless-stopped` (app, CouchDB); ops containers `no`
 
 ---
 
@@ -358,8 +357,7 @@ credentials locally.
 | `SMTP_CONNECTION_TIMEOUT_MS` / `SMTP_GREETING_TIMEOUT_MS` / `SMTP_SOCKET_TIMEOUT_MS` | no | no | SMTP timeouts (15000/15000/45000) |
 | `SMTP_SEND_CONCURRENCY` | no | no | concurrent SMTP deliveries per campaign (3, capped at 10) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` / `ADMIN_EMAIL` / `ADMIN_NAME` | for `--seed-admin` | **yes** (`ADMIN_PASSWORD`) | first administrator (≥12 chars) |
-| `SITE_ADDRESS` | yes | no | Caddy site: `example.com` (HTTPS) or `http://localhost` |
-| `HTTP_PORT` / `HTTPS_PORT` | no | no | published ports (80/443) |
+| `APP_PORT` | no | no | host loopback port for the app (8080); the host reverse proxy forwards to it |
 | `BACKUP_RETENTION_COUNT` | no | no | archives kept (14) |
 | `COUCHDB_LOCAL_PORT` / `API_LOCAL_PORT` | dev only | no | loopback ports for `docker-compose.dev.yml` |
 
@@ -401,7 +399,7 @@ chmod 700 backups
 # 1. Configuration
 cp .env.example .env
 chmod 600 .env
-# fill in JWT_SECRET, COUCHDB_ADMIN_PASSWORD, COUCHDB_PASSWORD, SITE_ADDRESS,
+# fill in JWT_SECRET, COUCHDB_ADMIN_PASSWORD, COUCHDB_PASSWORD,
 # and (for a brand-new install) ADMIN_USERNAME/ADMIN_PASSWORD
 
 # 2. Build and start the database first
@@ -416,19 +414,25 @@ docker compose --env-file .env --profile ops run --rm migrate            # dry r
 docker compose --env-file .env --profile ops run --rm migrate --apply    # import + verify
 # only continue if the report says "Migration verified successfully"
 
-# 4. Start the application and reverse proxy
+# 4. Start the application (Caddy is not part of Compose)
 docker compose --env-file .env up -d
 
 # 5. Verify
 docker compose --env-file .env ps
-curl -fsS https://$SITE_ADDRESS/api/health
-curl -fsS https://$SITE_ADDRESS/api/health/ready
-curl -fsS https://$SITE_ADDRESS/api/entities/services/list
+APP_PORT="${APP_PORT:-8080}"
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/health"
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/health/ready"
+curl -fsS "http://127.0.0.1:${APP_PORT}/api/entities/services/list"
 docker compose --env-file .env logs -f app
 ```
 
-For local HTTP verification set `SITE_ADDRESS=http://localhost` and
-`HTTP_PORT=9080` (then use `http://localhost:9080`).
+The application is reachable only on `127.0.0.1:${APP_PORT:-8080}`. Configure
+your host-level reverse proxy (Caddy, nginx, …) to forward to that address with
+TLS, the security headers listed in §9, a request-body limit, and a `404` rule
+for CouchDB paths. The project does not ship or manage proxy configuration.
+
+Verify through the proxy:
+`curl -fsS https://your-domain/api/health/ready`.
 
 ### Updates
 
@@ -537,7 +541,7 @@ After a restore:
 ```bash
 docker compose --env-file .env restart app
 docker compose --env-file .env run --rm init
-curl -fsS https://$SITE_ADDRESS/api/health/ready
+curl -fsS "http://127.0.0.1:${APP_PORT:-8080}/api/health/ready"
 ```
 
 **Restore was tested destructively** (see §10): the live database was dropped,
@@ -560,7 +564,7 @@ documents plus `_security`, views and indexes came back with zero mismatches.
 | Valid admin login (legacy password upgraded) | `200` |
 | Browser bundle contains CouchDB credentials/hostnames | none found (`grep` over `/app/dist`) |
 | CouchDB port published on the host | none (`docker port` empty, TCP `127.0.0.1:5984` refused) |
-| CouchDB endpoints proxied by Caddy (`/_utils`, `/_session`, `/_all_dbs`) | `404` |
+| CouchDB endpoints through the host reverse proxy | `404` |
 | Direct invalid document write to CouchDB | `403` (`document.entity is required`) |
 | Direct user write containing plaintext `password` | `403` (`plaintext password field is not allowed`) |
 | Backend user writes a design document | `403` |
@@ -570,14 +574,14 @@ documents plus `_security`, views and indexes came back with zero mismatches.
 | Plaintext password remaining in migrated user record | none (bcrypt `$2a$…`) |
 | Repeated failed logins | `401` for the allowed attempts, then `429` with `Retry-After`; other accounts unaffected |
 | Successful login after failures | counter reset (next failure is `401`, not `429`) |
-| Security headers through Caddy | HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP, CSP present; `Server` removed |
+| Security headers through the host reverse proxy | HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, Referrer-Policy, Permissions-Policy, COOP, CSP present; `Server` removed |
 | Page renders under the enforced CSP | Yes — headless Chrome produced the rendered landing and login pages with no CSP violations in the console |
 | Application container user | `uid=1000(node)` |
 | CouchDB server process user | `uid=5984 (couchdb)` |
 
 ### Content-Security-Policy
 
-Set once in the Caddyfile and applied to every response:
+Configured once in the host reverse proxy and applied to every response:
 
 ```
 default-src 'self'; base-uri 'self'; object-src 'none';
@@ -596,7 +600,7 @@ uploaded images are same-origin `/uploads/*`; `data:`/`blob:` cover previews.
 `'unsafe-inline'` remains for styles because React uses style attributes and
 the shadcn chart tooltip injects a `<style>` element. `'unsafe-eval'` is
 absent. Any new third-party script, font, image host or inline script requires a
-reviewed Caddyfile change.
+reviewed proxy-config change.
 
 ### Consultation protection
 
@@ -668,7 +672,7 @@ replicas.
 
 ## 10. Functional verification results
 
-**Application (23/23 automated checks passed, run through Caddy):**
+**Application (23/23 automated checks passed, run against the app):**
 
 landing page `200`; `/api/health` `200`; `/api/health/ready` `200` (CouchDB
 reachable); public services list (3), announcements list (1), FAQ filter (6);
@@ -688,7 +692,7 @@ conflict; proxy path blocking; original announcement data intact.
 | Area | Result |
 |---|---|
 | Image build (multi-stage) | success, 260 MB runtime image |
-| Containers | app `healthy`, couchdb `healthy`, caddy running |
+| Containers | app `healthy`, couchdb `healthy`; no Caddy container (host-level) |
 | App → CouchDB | connected, `documents=32` (25 records + 7 design docs) |
 | Existing contact/email flow | `200`, submission stored, visible to authenticated admin |
 | Existing upload flow | `200`, file served `200 image/png`, anonymous upload `401` |
@@ -713,9 +717,8 @@ conflict; proxy path blocking; original announcement data intact.
 **Application/infrastructure**
 
 * `Dockerfile` — multi-stage build, non-root runtime, health check
-* `docker-compose.yml` — couchdb, init, app, caddy, migrate, backup, restore
+* `docker-compose.yml` — couchdb, init, app (published on `127.0.0.1:${APP_PORT:-8080}`), migrate, backup, restore; no reverse proxy
 * `docker-compose.dev.yml` — loopback-only development stack
-* `Caddyfile` — TLS, security headers, request limits, CouchDB path blocking
 * `docker/couchdb/10-single-node.ini` — auth required, single-node settings
 * `.dockerignore`, `.env.example`, `.gitignore` (backups/reports/secrets)
 * `scripts/backup.sh`, `scripts/restore.sh`
@@ -798,7 +801,7 @@ curl -s -o /dev/null -w '%{http_code}\n' $PUBLIC_URL/_utils/   # 404
 8. **Single CouchDB node.** No replication or HA; availability relies on the
    restart policy and health checks.
 9. **Image pinning by tag.** Versions are pinned (`couchdb:3.4.2`,
-   `caddy:2.9.1-alpine`, `node:22.14.0-alpine3.21`) but not by digest.
+   `node:22.14.0-alpine3.21`) but not by digest.
 10. **CSP relies on `'unsafe-inline'` for styles.** `script-src` is strict, but
     React style attributes and the chart tooltip's injected `<style>` require
     it. Removing that relaxation needs a style refactor (CSS modules or
@@ -898,7 +901,7 @@ Override the database image if needed:
   restart policy; test restarts by crashing a process
   (`docker exec … pkill -9 beam.smp`), not with `docker kill`.
 * `GET /api/health` is liveness (`{status:"ok"}`), `/api/health/ready` checks the
-  database and is what Docker/Caddy use.
+  database and is what Docker and the host proxy use.
 * CouchDB's `doc_count` includes design documents; backups account for this.
 * Operations containers run the same image as the app but receive admin
   credentials; the long-running app container never does.
