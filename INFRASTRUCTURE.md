@@ -108,7 +108,7 @@ referenced by path, not by id.
 | 3 | High | Hardcoded JWT fallback secret `philmanpower-secret-key-dev` | **Fixed:** `JWT_SECRET` is mandatory, server refuses to start without it, HS256 pinned |
 | 4 | High | `users`, `audit_logs`, `contact_submissions` were publicly listable | **Fixed:** these collections now require a JWT |
 | 5 | Medium | Hardcoded LAN origin `http://192.168.10.89:3000` in CORS allow-list with credentials | **Fixed:** env-driven allow-list; same-origin only in production |
-| 6 | Medium | No TLS, no reverse proxy, API port reachable directly | **Fixed:** Caddy runs on the host; Compose publishes the app only on `127.0.0.1:${APP_PORT:-8080}` |
+| 6 | Medium | No TLS, no reverse proxy, API port reachable directly | **Fixed:** Caddy runs on the host; Compose publishes the app only on `127.0.0.1:${APP_PORT:-8888}` |
 | 7 | Medium | Default administrator password `admin123` | **Preserved for data integrity** (login must keep working); rotate with `set-password` |
 | 8 | Low | `/api/email/send` logs full enquiry bodies (PII) to stdout | **Open** — unchanged behaviour, see §13 |
 | 9 | Low | Uploads accept any content type up to 10 MB | **Open** — unchanged behaviour, see §13 |
@@ -126,7 +126,7 @@ referenced by path, not by id.
         │  Caddy (installed on the host)   │  not a Compose service
         │  TLS, security headers, limits   │
         └───────────────┬──────────────────┘
-                        │ http://127.0.0.1:${APP_PORT:-8080}
+                        │ http://127.0.0.1:${APP_PORT:-8888}
                         ▼
         ┌──────────────────────────────────┐
         │  app  (node:22, non-root uid 1000)│  edge + internal networks
@@ -156,7 +156,7 @@ Networks:
   `internal: true`, so Docker gives it no gateway; CouchDB has no route to or
   from the host or the internet.
 
-Published ports: **only** `127.0.0.1:${APP_PORT:-8080}` → app `3001` (loopback
+Published ports: **only** `127.0.0.1:${APP_PORT:-8888}` → app `3001` (loopback
 only). Caddy is installed and managed on the host, not by Compose, and CouchDB
 publishes nothing at all. `docker compose ps` lists only `couchdb` and `app`
 (plus one-shot ops containers when run), and `docker port` for CouchDB is empty.
@@ -357,7 +357,7 @@ credentials locally.
 | `SMTP_CONNECTION_TIMEOUT_MS` / `SMTP_GREETING_TIMEOUT_MS` / `SMTP_SOCKET_TIMEOUT_MS` | no | no | SMTP timeouts (15000/15000/45000) |
 | `SMTP_SEND_CONCURRENCY` | no | no | concurrent SMTP deliveries per campaign (3, capped at 10) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` / `ADMIN_EMAIL` / `ADMIN_NAME` | for `--seed-admin` | **yes** (`ADMIN_PASSWORD`) | first administrator (≥12 chars) |
-| `APP_PORT` | no | no | host loopback port for the app (8080); the host reverse proxy forwards to it |
+| `APP_PORT` | no | no | host loopback port for the app (8888); the host reverse proxy forwards to it |
 | `BACKUP_RETENTION_COUNT` | no | no | archives kept (14) |
 | `COUCHDB_LOCAL_PORT` / `API_LOCAL_PORT` | dev only | no | loopback ports for `docker-compose.dev.yml` |
 
@@ -419,14 +419,14 @@ docker compose --env-file .env up -d
 
 # 5. Verify
 docker compose --env-file .env ps
-APP_PORT="${APP_PORT:-8080}"
+APP_PORT="${APP_PORT:-8888}"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/health"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/health/ready"
 curl -fsS "http://127.0.0.1:${APP_PORT}/api/entities/services/list"
 docker compose --env-file .env logs -f app
 ```
 
-The application is reachable only on `127.0.0.1:${APP_PORT:-8080}`. Configure
+The application is reachable only on `127.0.0.1:${APP_PORT:-8888}`. Configure
 your host-level reverse proxy (Caddy, nginx, …) to forward to that address with
 TLS, the security headers listed in §9, a request-body limit, and a `404` rule
 for CouchDB paths. The project does not ship or manage proxy configuration.
@@ -541,7 +541,7 @@ After a restore:
 ```bash
 docker compose --env-file .env restart app
 docker compose --env-file .env run --rm init
-curl -fsS "http://127.0.0.1:${APP_PORT:-8080}/api/health/ready"
+curl -fsS "http://127.0.0.1:${APP_PORT:-8888}/api/health/ready"
 ```
 
 **Restore was tested destructively** (see §10): the live database was dropped,
@@ -717,7 +717,7 @@ conflict; proxy path blocking; original announcement data intact.
 **Application/infrastructure**
 
 * `Dockerfile` — multi-stage build, non-root runtime, health check
-* `docker-compose.yml` — couchdb, init, app (published on `127.0.0.1:${APP_PORT:-8080}`), migrate, backup, restore; no reverse proxy
+* `docker-compose.yml` — couchdb, init, app (published on `127.0.0.1:${APP_PORT:-8888}`), migrate, backup, restore; no reverse proxy
 * `docker-compose.dev.yml` — loopback-only development stack
 * `docker/couchdb/10-single-node.ini` — auth required, single-node settings
 * `.dockerignore`, `.env.example`, `.gitignore` (backups/reports/secrets)
